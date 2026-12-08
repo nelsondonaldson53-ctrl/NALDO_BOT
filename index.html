@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NALDO_BOT — Siyal An Tan Reyèl</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0e131f;
+      color: #f4f6fb;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background: #171f33;
+      border: 1px solid #2a3759;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .title {
+      font-size: 20px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+    }
+    .badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #23304d;
+      color: #9bb4e5;
+    }
+    .signal-box {
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      font-size: 22px;
+      font-weight: bold;
+      margin-bottom: 16px;
+      background: #222c44;
+    }
+    .buy {
+      background: rgba(22, 163, 74, 0.2);
+      border: 1px solid #22c55e;
+      color: #4ade80;
+    }
+    .sell {
+      background: rgba(220, 38, 38, 0.2);
+      border: 1px solid #ef4444;
+      color: #f87171;
+    }
+    .wait {
+      background: rgba(234, 179, 8, 0.16);
+      border: 1px solid #eab308;
+      color: #facc15;
+    }
+    .meta {
+      font-size: 13px;
+      color: #a9b7d0;
+      line-height: 1.5;
+    }
+    .note {
+      margin-top: 16px;
+      font-size: 12px;
+      color: #8293b2;
+      border-top: 1px solid #25314d;
+      padding-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="title">NALDO_BOT</div>
+      <div class="badge">1m LIVE FEED</div>
+    </div>
+    <div id="signalBox" class="signal-box wait">Ap chaje siyal...</div>
+    <div class="meta" id="metaInfo">Dènye mizajou: --</div>
+    <div class="note">
+      Oto-rafrechi chak 15 segonn. Toujou verifye graf la epi kontwole risk ou (teste sou Demo anvan).
+    </div>
+  </div>
+
+  <script>
+    async function loadSignal() {
+      try {
+        const res = await fetch("signal.json?t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) throw new Error("Pokò gen signal.json");
+        const data = await res.json();
+        const text = data.signal || "PA PRAN DESIZYON";
+        const box = document.getElementById("signalBox");
+        box.textContent = text;
+        box.className = "signal-box wait";
+        if (text.includes("ACHTE")) box.className = "signal-box buy";
+        else if (text.includes("VANN")) box.className = "signal-box sell";
+        document.getElementById("metaInfo").textContent = "Dènye mizajou: " + (data.updated_at || "--");
+      } catch (err) {
+        document.getElementById("metaInfo").textContent = "Ap tann premye egzekisyon workflow la...";
+      }
+    }
+    loadSignal();
+    setInterval(loadSignal, 15000);
+  </script>
+</body>
+</html>
