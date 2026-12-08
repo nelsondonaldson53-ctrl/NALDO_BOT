@@ -36,23 +36,35 @@ jobs:
           signal = os.environ.get("SIGNAL", "").strip()
           token = os.environ["GH_TOKEN"]
           repo = os.environ["REPO"]
-          url = f"https://api.github.com/repos/{repo}/issues"
+          headers = {
+              "Authorization": f"Bearer {token}",
+              "Accept": "application/vnd.github+json",
+              "Content-Type": "application/json",
+          }
 
-          data = json.dumps({
-              "title": "NALDO_BOT Latest Signal",
-              "body": f"### Dènye Siyal Pocket Option\n\n```\n{signal}\n```"
-          }).encode("utf-8")
+          list_url = f"https://api.github.com/repos/{repo}/issues?state=open&per_page=50"
+          req_get = urllib.request.Request(list_url, headers=headers, method="GET")
+          with urllib.request.urlopen(req_get) as resp:
+              issues = json.loads(resp.read().decode("utf-8"))
 
-          req = urllib.request.Request(
-              url,
-              data=data,
-              headers={
-                  "Authorization": f"Bearer {token}",
-                  "Accept": "application/vnd.github+json",
-                  "Content-Type": "application/json",
-              },
-              method="POST",
-          )
-          with urllib.request.urlopen(req) as resp:
-              print("Issue status:", resp.status)
+          existing_number = None
+          for item in issues:
+              if "pull_request" not in item and item.get("title") == "NALDO_BOT Latest Signal":
+                  existing_number = item["number"]
+                  break
+
+          body_text = f"### Dènye Siyal Pocket Option\n\n```\n{signal}\n```"
+
+          if existing_number is not None:
+              patch_url = f"https://api.github.com/repos/{repo}/issues/{existing_number}"
+              data = json.dumps({"body": body_text}).encode("utf-8")
+              req_patch = urllib.request.Request(patch_url, data=data, headers=headers, method="PATCH")
+              with urllib.request.urlopen(req_patch) as resp:
+                  print(f"Updated Issue #{existing_number}, status:", resp.status)
+          else:
+              create_url = f"https://api.github.com/repos/{repo}/issues"
+              data = json.dumps({"title": "NALDO_BOT Latest Signal", "body": body_text}).encode("utf-8")
+              req_post = urllib.request.Request(create_url, data=data, headers=headers, method="POST")
+              with urllib.request.urlopen(req_post) as resp:
+                  print("Created new Issue, status:", resp.status)
           EOF
