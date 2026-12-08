@@ -2,11 +2,12 @@ name: NALDO_BOT Signal Runner
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "* * * * *"
   workflow_dispatch:
 
 permissions:
   issues: write
+  contents: write
 
 jobs:
   run-bot:
@@ -14,6 +15,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          token: ${{ github.token }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -23,17 +26,36 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run NALDO_BOT
+      - name: Run NALDO_BOT and Write signal.json
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
           SIGNAL=$(python naldo_bot.py)
-          echo "$SIGNAL"
+          echo "SIGNAL_OUTPUT=$SIGNAL"
           python - << 'EOF'
           import os, json, urllib.request
+          from datetime import datetime, timezone
 
-          signal = os.environ.get("SIGNAL", "").strip()
+          raw = os.environ.get("SIGNAL_OUTPUT", "").strip()
+          if raw.startswith("SIGNAL_OUTPUT="):
+              signal = raw.replace("SIGNAL_OUTPUT=", "", 1).strip()
+          else:
+              signal = raw
+
+          if not signal:
+              signal = "PA PRAN DESIZYON | Pa gen siyal retounen"
+
+          now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+          data_json = {
+              "signal": signal,
+              "updated_at": now_utc
+          }
+
+          with open("signal.json", "w", encoding="utf-8") as f:
+              json.dump(data_json, f, ensure_ascii=False, indent=2)
+
           token = os.environ["GH_TOKEN"]
           repo = os.environ["REPO"]
           headers = {
@@ -53,18 +75,26 @@ jobs:
                   existing_number = item["number"]
                   break
 
-          body_text = f"### Dènye Siyal Pocket Option\n\n```\n{signal}\n```"
+          body_text = f"### Dènye Siyal Pocket Option\n\n**Siyal:** `{signal}`\n\n**Mete ajou:** {now_utc}"
 
           if existing_number is not None:
               patch_url = f"https://api.github.com/repos/{repo}/issues/{existing_number}"
-              data = json.dumps({"body": body_text}).encode("utf-8")
-              req_patch = urllib.request.Request(patch_url, data=data, headers=headers, method="PATCH")
+              payload = json.dumps({"body": body_text}).encode("utf-8")
+              req_patch = urllib.request.Request(patch_url, data=payload, headers=headers, method="PATCH")
               with urllib.request.urlopen(req_patch) as resp:
                   print(f"Updated Issue #{existing_number}, status:", resp.status)
           else:
               create_url = f"https://api.github.com/repos/{repo}/issues"
-              data = json.dumps({"title": "NALDO_BOT Latest Signal", "body": body_text}).encode("utf-8")
-              req_post = urllib.request.Request(create_url, data=data, headers=headers, method="POST")
+              payload = json.dumps({"title": "NALDO_BOT Latest Signal", "body": body_text}).encode("utf-8")
+              req_post = urllib.request.Request(create_url, data=payload, headers=headers, method="POST")
               with urllib.request.urlopen(req_post) as resp:
                   print("Created new Issue, status:", resp.status)
           EOF
+
+      - name: Push signal.json to repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add signal.json
+          git diff --staged --quiet || git commit -m "Update signal.json [skip ci]"
+          git push
