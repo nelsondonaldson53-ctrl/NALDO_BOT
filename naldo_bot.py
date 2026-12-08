@@ -3,12 +3,12 @@ import yfinance as yf
 
 def get_signal(symbol="EURUSD=X"):
     try:
-        df = yf.download(symbol, period="5d", interval="5m", progress=False)
+        df = yf.download(symbol, period="1d", interval="1m", progress=False)
     except Exception as e:
         return f"PA PRAN DESIZYON | Erè done mache ({symbol}): {e}"
 
     if df is None or df.empty or len(df) < 25:
-        return f"PA PRAN DESIZYON | Pa gen ase done pou {symbol}"
+        return f"PA PRAN DESIZYON | Pa gen ase done 1m pou {symbol}"
 
     close = df["Close"].squeeze()
     ema9 = close.ewm(span=9, adjust=False).mean()
@@ -25,7 +25,7 @@ def get_signal(symbol="EURUSD=X"):
     last_rsi = float(rsi.iloc[-1])
     volatility = float(close.pct_change().tail(10).std() * 100)
 
-    if volatility > 0.35:
+    if volatility > 0.25:
         return (
             f"PA PRAN DESIZYON | {symbol} | Volatilite twòp ({volatility:.2f}%) | "
             f"RSI: {last_rsi:.1f}"
